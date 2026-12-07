@@ -5,7 +5,7 @@
   "description": "Registro Hospitalario de Pacientes — buscador con privacidad mediada para cerrar el círculo de personas desaparecidas tras un terremoto en Venezuela.",
   "packageManager": "pnpm@9.15.0",
   "engines": {
-    "node": ">=22"
+    "node": ">=24"
   },
   "scripts": {
     "dev": "turbo run dev",
