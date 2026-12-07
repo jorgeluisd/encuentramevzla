@@ -82,7 +82,7 @@ export class OpenNextSite extends Construct {
 
     const nodeFunction = (name: string, bundle: { dir: string; handler: string }, extra: Partial<lambda.FunctionProps>) =>
       new lambda.Function(this, name, {
-        runtime: lambda.Runtime.NODEJS_22_X,
+        runtime: lambda.Runtime.NODEJS_24_X,
         architecture: lambda.Architecture.ARM_64,
         code: symlinkPreservingCode(this, bundle.dir),
         handler: bundle.handler,
