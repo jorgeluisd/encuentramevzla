@@ -27,7 +27,7 @@ funciona ("no romper lo verde") y explícito con las decisiones de privacidad.
 
 | Capa | Tecnología |
 |---|---|
-| Monorepo | **pnpm 9.15** + **Turborepo**, Node **≥22** |
+| Monorepo | **pnpm 9.15** + **Turborepo**, Node **≥24** |
 | Lenguaje | **TypeScript 5.7** estricto (`strict`, `noUncheckedIndexedAccess`, `noImplicitOverride`, `noUnusedLocals/Parameters`, `noFallthroughCasesInSwitch`) |
 | Frontend | **Next.js 16** (App Router) · **React 19** · **Tailwind 4** (`@tailwindcss/postcss`) · **shadcn/ui** |
 | Infra | **100% AWS, `sa-east-1`** (desde 2026-10-09, ver ADR-0010): Next.js en **Lambda vía OpenNext** detrás de **CloudFront** · **RDS PostgreSQL 18** (base `encuentramevzla` en `blockealo-prod-db`) · **Cognito** (EMAIL_OTP) · **S3** (subidas) · **Secrets Manager** · **EventBridge Scheduler** (purga) · CDK en `infra/` · DNS en **Cloudflare** |

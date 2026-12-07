@@ -19,7 +19,7 @@
     "@aws-sdk/client-secrets-manager": "3.1146.0",
     "@evzla/config": "workspace:*",
     "@types/aws-lambda": "8.10.164",
-    "@types/node": "22.20.0",
+    "@types/node": "24.19.4",
     "aws-cdk": "2.1144.0",
     "esbuild": "0.28.1",
     "eslint": "9.39.4",

@@ -156,7 +156,7 @@ export class EvzlaStack extends Stack {
     const purgeFunction = new lambda.Function(this, "PurgeSearchLogFunction", {
       code: bundleJob(fileURLToPath(new URL("../jobs/purge/handler.ts", import.meta.url))),
       handler: "index.handler",
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: lambda.Runtime.NODEJS_24_X,
       architecture: lambda.Architecture.ARM_64,
       memorySize: 256,
       timeout: Duration.seconds(60),
