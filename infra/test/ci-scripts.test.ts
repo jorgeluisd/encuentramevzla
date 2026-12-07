@@ -461,6 +461,25 @@ describe("check-bundle.mjs", () => {
     expect(run.stderr + run.stdout).not.toContain("Q".repeat(40));
   });
 
+  // next/dist/compiled/fast-jwt (16.4.5+) es una sola línea: el inicio de un PEM con etiqueta variable y un
+  // texto de clave privada muy posterior no forman un encabezado PEM.
+  it("does not flag a minified PEM encoder whose label is a variable, only real PEM headers", () => {
+    const begin = ["-----", "BEGIN "].join("");
+    const tail = ["PRIVATE", "KEY-----"].join(" ");
+    write(
+      "server-functions/default/fast-jwt.js",
+      `const o=["${begin}"+t.label+"-----"];o.push("-----END "+t.label+"-----");const x="${tail}";`,
+    );
+    expect(check().status).toBe(0);
+
+    for (const label of ["", "EC ", "OPENSSH ", "ENCRYPTED "]) {
+      write("assets/key.txt", `${begin}${label}${tail}\nsynthetic-body\n`);
+      const run = check();
+      expect(run.status, label).toBe(1);
+      expect(run.stderr).toBe('check-bundle: "assets/key.txt": contenido con patrón de secreto\n');
+    }
+  });
+
   it("fails on a symlink to a sibling directory that only shares the bundle name prefix", () => {
     mkdirSync(path.join(workDir, ".open-next-evil"));
     link("server-functions/sibling", "../../.open-next-evil");

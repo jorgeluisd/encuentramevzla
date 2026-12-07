@@ -50,9 +50,19 @@ beforeAll(() => {
 });
 
 describe("EvzlaStack", () => {
-  it("runs the server on Node 22 arm64, 1024 MB, 60 s inside the private subnets with the RDS client SG", () => {
+  // Lambda retira nodejs22.x (sin parches desde 2027-05-30): ninguna función del stack puede quedar en 22.
+  it("runs every Node.js Lambda function of the stack on nodejs24.x", () => {
+    const runtimes = Object.values(resources)
+      .filter((r) => r.Type === "AWS::Lambda::Function")
+      .map((r) => String(r.Properties.Runtime))
+      .filter((runtime) => runtime.startsWith("nodejs"));
+    expect(runtimes.length).toBeGreaterThanOrEqual(5);
+    expect(new Set(runtimes)).toEqual(new Set(["nodejs24.x"]));
+  });
+
+  it("runs the server on Node 24 arm64, 1024 MB, 60 s inside the private subnets with the RDS client SG", () => {
     expect(serverFunction().Properties).toMatchObject({
-      Runtime: "nodejs22.x",
+      Runtime: "nodejs24.x",
       Architectures: ["arm64"],
       MemorySize: 1024,
       Timeout: 60,
