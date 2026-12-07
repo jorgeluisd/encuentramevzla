@@ -18,6 +18,14 @@ la misma versión mayor.
   `@types/node` 22.20.0 en `infra`, `apps/web`, `packages/db`; no hay `.nvmrc`.
 - Cierra C30-6 (singleton de `AwsCustomResource` en `nodejs24.x` frente al sitio en 22): queda todo en 24.
 - ADR-0010 menciona "Node 22": es histórico, no se reescribe.
+- **sharp en la función de imágenes.** OpenNext instala `sharp` con `npm install --os=linux --arch=arm64
+  --target=18 --libc=glibc`, y npm no reconoce `--arch` ni `--target`: instala el binario del host. La CI corre
+  en `ubuntu-24.04-arm`, así que hoy obtiene `sharp-linux-arm64` por coincidencia (Docker linux/arm64: npm
+  10.9.9 y 11.21.3 instalan arm64; en linux/amd64 instalarían `sharp-linux-x64`). npm 12 (el local, y la
+  próxima mayor según el aviso de npm 11) rechaza los flags con `EUNKNOWNCONFIG`: el build termina **sin**
+  sharp en la función de imágenes. Con `--cpu=arm64` se instala `sharp-linux-arm64` con npm 10, 11 y 12 y en
+  cualquier runner. OpenNext lo permite sobrescribir por config (`imageOptimization.install`), sin subir de
+  versión.
 
 ## Specs
 
@@ -27,12 +35,16 @@ la misma versión mayor.
 - **S2** La CI instala Node 24 en los dos jobs que usan `actions/setup-node`.
 - **S3** Local, CI y Lambda declaran la misma mayor: `.nvmrc` = `24`, `engines.node` = `>=24`,
   `@types/node` 24.x, target de esbuild del job `node24`.
+- **S4** El bundle de la función de imágenes trae `sharp` nativo `linux-arm64`: `open-next.config.ts` instala
+  `sharp@0.35.4` con `--os=linux --cpu=arm64 --libc=glibc`, sin `--arch`/`--target`.
 
 ## Tareas
 
 - **T1** (TDD ON) Tests de `infra/test/evzla-stack.test.ts` y `infra/test/ci-workflow.test.ts` exigen Node 24
   (RED), después cambio de runtime, target y workflow (GREEN). Cubre S1, S2.
 - **T2** (TDD OFF, config) `.nvmrc`, `engines`, `@types/node` 24.19.4 exacto, CLAUDE.md. Cubre S3.
+- **T2b** (TDD ON) `infra/test/open-next-config.test.ts` (RED) → `imageOptimization.install` en
+  `apps/web/open-next.config.ts` (GREEN). Cubre S4.
 - **T3** Verificación: `pnpm typecheck && pnpm lint && pnpm test && pnpm build`, `cdk synth` y grep del
   template, `cdk diff` contra producción (solo lectura). **Deploy: lo aprueba Jorge.**
 - **T4** (post-deploy) `aws lambda list-functions --region sa-east-1 --query "Functions[?Runtime=='nodejs22.x'].FunctionName"`
