@@ -16,7 +16,7 @@ export function bundleJob(entry: string): lambda.Code {
             outfile: path.join(outputDir, "index.mjs"),
             bundle: true,
             platform: "node",
-            target: "node22",
+            target: "node24",
             format: "esm",
             minify: true,
             external: ["@aws-sdk/*"],
