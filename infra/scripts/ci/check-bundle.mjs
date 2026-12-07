@@ -11,7 +11,8 @@ const PUBLIC_ENV_FILE = ".env.production";
 const SECRET_PATTERNS = [
   new RegExp("AKIA" + "[0-9A-Z]{16}"),
   new RegExp("aws_secret_access" + "_key" + "\\s*[=:]\\s*[\"']?[A-Za-z0-9/+]{40}"),
-  new RegExp("-----BEGIN " + "[^\\n]*" + "PRIVATE KEY" + "-----"),
+  // La etiqueta PEM es [A-Z0-9 ]: con [^\n]* un bundle minificado de una sola línea encadena falsos positivos.
+  new RegExp("-----BEGIN " + "[A-Z0-9 ]*" + "PRIVATE KEY" + "-----"),
 ];
 
 const TAR_BLOCK = 512;
