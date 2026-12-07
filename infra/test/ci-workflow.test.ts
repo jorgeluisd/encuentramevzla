@@ -218,9 +218,9 @@ describe("deploy-production workflow — checks job", () => {
     ]);
   });
 
-  it("takes the pnpm version from packageManager and sets up Node 22 with pnpm cache", () => {
+  it("takes the pnpm version from packageManager and sets up Node 24 with pnpm cache", () => {
     expect(stepUsing("checks", "pnpm/action-setup").with?.["version"]).toBeUndefined();
-    expect(stepUsing("checks", "actions/setup-node").with).toEqual({ "node-version": 22, cache: "pnpm" });
+    expect(stepUsing("checks", "actions/setup-node").with).toEqual({ "node-version": 24, cache: "pnpm" });
   });
 
   it("never configures AWS credentials nor AWS_ variables", () => {
@@ -336,7 +336,7 @@ describe("deploy-production workflow — deploy job", () => {
 
   it("sets up Node without any package manager cache, so checks cannot seed what deploy installs", () => {
     expect(stepUsing("deploy", "actions/setup-node").with).toEqual({
-      "node-version": 22,
+      "node-version": 24,
       "package-manager-cache": false,
     });
   });
