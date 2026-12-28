@@ -68,9 +68,9 @@ El tope lo pone Postgres por usuario; antes, el código deja de retener conexion
   mediana. Sin `noDelay` serían 65,4 ms, por la espera de 40 ms de Nagle con ACK diferido. Medido con el equipo
   cargado; falta sumar la distancia real entre Lambda y RDS.
 - `bash infra/sql/role-connection-limits.test.sh`: en verde, con un maestro `CREATEROLE` sin superusuario.
-- `pnpm audit --audit-level=high` **falla** por avisos publicados en diciembre, ajenos a este cambio: `vite` 7.3.7
-  (crítico, corregido en 7.3.8) y `unzipper` 0.10.14 (alto, vía `exceljs`, corregido en 0.12.5). Son de desarrollo,
-  pero bloquean la CI y por lo tanto el despliegue.
+- `pnpm audit --audit-level=high`: exit 0, con `vite` 7.3.8 y `unzipper` 0.12.5 (0035).
+- 2026-12-28: verificación repetida sobre `develop` con 0035, mismos resultados. Con el equipo menos cargado, abrir y
+  cerrar en cada búsqueda pasa de 1,2 a 16,5 ms de mediana.
 
 ## Orden de salida
 
