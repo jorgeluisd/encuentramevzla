@@ -43,6 +43,10 @@ export function HospitalesClient({ hospitals, query }: Props): React.ReactElemen
       setAviso({ tipo: res.ok ? "ok" : "error", texto: res.mensaje ?? (res.ok ? "Listo." : "Error.") });
       if (res.ok) router.refresh();
       return res;
+    } catch {
+      const mensaje = "No pudimos confirmar el cambio. Recarga la página antes de intentar de nuevo.";
+      setAviso({ tipo: "error", texto: mensaje });
+      return { ok: false, mensaje };
     } finally {
       setBusy(false);
     }

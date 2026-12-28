@@ -83,6 +83,10 @@ export function EquipoClient({
         router.refresh();
       }
       return res;
+    } catch {
+      const mensaje = "No pudimos confirmar el cambio. Recarga la página antes de intentar de nuevo.";
+      setAviso({ tipo: "error", texto: mensaje });
+      return { ok: false, mensaje };
     } finally {
       setBusy(false);
     }

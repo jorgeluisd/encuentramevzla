@@ -37,6 +37,7 @@ import {
   type ServiceConfirmationMailer,
   type WelcomeMailer,
 } from "@evzla/core";
+import { guardDb } from "@/lib/infrastructure/guard-db";
 import { requestDb } from "@/lib/infrastructure/request-db";
 import { SheetjsPatientListParser } from "@/lib/infrastructure/patient-registry/sheetjs-patient-list-parser";
 import { DrizzleAuditLog, DrizzleIngestionUnitOfWork } from "@evzla/db/ingest";
@@ -72,13 +73,13 @@ import { S3UploadStore } from "@/lib/infrastructure/uploads/s3-upload-store";
 export function ingestPatientListUseCase(): IngestPatientList {
   return new IngestPatientList({
     parser: new SheetjsPatientListParser(),
-    uow: new DrizzleIngestionUnitOfWork(requestDb("admin")),
+    uow: guardDb(new DrizzleIngestionUnitOfWork(requestDb("admin"))),
     newId: () => crypto.randomUUID(),
   });
 }
 
 export function searchPatientsUseCase(): SearchPatients {
-  return new SearchPatients(new DrizzlePatientSearchGateway(requestDb("public")));
+  return new SearchPatients(guardDb(new DrizzlePatientSearchGateway(requestDb("public"))));
 }
 
 export async function verifyHumanChallengeUseCase(): Promise<VerifyHumanChallenge> {
@@ -89,23 +90,23 @@ export async function verifyHumanChallengeUseCase(): Promise<VerifyHumanChalleng
 }
 
 export function resolveTeamMemberUseCase(): ResolveTeamMember {
-  return new ResolveTeamMember(new DrizzleTeamMemberRepository(requestDb("admin")));
+  return new ResolveTeamMember(guardDb(new DrizzleTeamMemberRepository(requestDb("admin"))));
 }
 
 export function listAuditLogUseCase(): ListAuditLog {
-  return new ListAuditLog(new DrizzleAuditLogReader(requestDb("admin")));
+  return new ListAuditLog(guardDb(new DrizzleAuditLogReader(requestDb("admin"))));
 }
 
 export function getLastUpdateUseCase(): GetLastUpdate {
-  return new GetLastUpdate(new DrizzleLastUpdateReader(requestDb("admin")));
+  return new GetLastUpdate(guardDb(new DrizzleLastUpdateReader(requestDb("admin"))));
 }
 
 export function reviewQueueReader(): DrizzleReviewQueueReader {
-  return new DrizzleReviewQueueReader(requestDb("admin"));
+  return guardDb(new DrizzleReviewQueueReader(requestDb("admin")));
 }
 
 export function foreignRowsReader(): DrizzleForeignRowsReader {
-  return new DrizzleForeignRowsReader(requestDb("admin"));
+  return guardDb(new DrizzleForeignRowsReader(requestDb("admin")));
 }
 
 export function listReviewQueueUseCase(): ListReviewQueue {
@@ -113,46 +114,46 @@ export function listReviewQueueUseCase(): ListReviewQueue {
 }
 
 export function getAdminMetricsUseCase(): GetAdminMetrics {
-  return new GetAdminMetrics(new DrizzleMetricsReader(requestDb("admin")));
+  return new GetAdminMetrics(guardDb(new DrizzleMetricsReader(requestDb("admin"))));
 }
 
 export function resolveReviewCaseUseCase(): ResolveReviewCase {
-  return new ResolveReviewCase(new DrizzleAuditLog(requestDb("admin")));
+  return new ResolveReviewCase(guardDb(new DrizzleAuditLog(requestDb("admin"))));
 }
 
 export function mergePatientsUseCase(): MergePatients {
-  return new MergePatients(new DrizzlePatientMerger(requestDb("admin")));
+  return new MergePatients(guardDb(new DrizzlePatientMerger(requestDb("admin"))));
 }
 
 export function exportHospitalPatientsUseCase(): ExportHospitalPatients {
-  return new ExportHospitalPatients(new DrizzleHospitalPatientExportReader(requestDb("admin")));
+  return new ExportHospitalPatients(guardDb(new DrizzleHospitalPatientExportReader(requestDb("admin"))));
 }
 
 // Escritor de auditoría (server-side) para acciones fuera del flujo de ingesta (p.ej. descargas).
 export function auditLogWriter(): DrizzleAuditLog {
-  return new DrizzleAuditLog(requestDb("admin"));
+  return guardDb(new DrizzleAuditLog(requestDb("admin")));
 }
 
 export function editPatientUseCase(): EditPatient {
-  return new EditPatient(new DrizzlePatientEditor(requestDb("admin")));
+  return new EditPatient(guardDb(new DrizzlePatientEditor(requestDb("admin"))));
 }
 
 export function hospitalPatientListReader(): DrizzleHospitalPatientListReader {
-  return new DrizzleHospitalPatientListReader(requestDb("admin"));
+  return guardDb(new DrizzleHospitalPatientListReader(requestDb("admin")));
 }
 
 export function hospitalDirectory(): DrizzleHospitalDirectory {
-  return new DrizzleHospitalDirectory(requestDb("admin"));
+  return guardDb(new DrizzleHospitalDirectory(requestDb("admin")));
 }
 
 // El admin de equipo se comparte entre las acciones (lista + invitar + acceso).
 export function teamMemberAdmin(): DrizzleTeamMemberAdmin {
-  return new DrizzleTeamMemberAdmin(requestDb("admin"));
+  return guardDb(new DrizzleTeamMemberAdmin(requestDb("admin")));
 }
 
 // El admin de hospitales se comparte entre crear/listar/actualizar.
 export function hospitalAdmin(): DrizzleHospitalAdmin {
-  return new DrizzleHospitalAdmin(requestDb("admin"));
+  return guardDb(new DrizzleHospitalAdmin(requestDb("admin")));
 }
 
 export function createHospitalUseCase(): CreateHospital {
@@ -202,7 +203,7 @@ export async function transcribePatientDictationUseCase(): Promise<TranscribePat
 
 // Escritura con el rol admin (Drizzle); se comparte entre los use cases de gestión.
 export function solidarityServiceRepo(): DrizzleSolidarityServiceRepository {
-  return new DrizzleSolidarityServiceRepository(requestDb("admin"));
+  return guardDb(new DrizzleSolidarityServiceRepository(requestDb("admin")));
 }
 
 // Hash del token de edición: solo se persiste el hash (el token en claro va en el enlace).
@@ -221,7 +222,7 @@ export function submitSolidarityServiceUseCase(): SubmitSolidarityService {
 }
 
 export function listPublishedServicesUseCase(): ListPublishedServices {
-  return new ListPublishedServices(new DrizzleSolidarityServiceDirectory(requestDb("public")));
+  return new ListPublishedServices(guardDb(new DrizzleSolidarityServiceDirectory(requestDb("public"))));
 }
 
 export function listPendingServicesUseCase(): ListPendingServices {

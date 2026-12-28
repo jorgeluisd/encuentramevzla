@@ -20,8 +20,9 @@ import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { getDb } from "../../src/client";
+import { schema } from "../../src/client";
 import { DrizzleIngestionUnitOfWork } from "../../src/patient-registry/drizzle-repositories";
 import { ENRICH_APPLY_SQL, ENRICH_PREVIEW_SQL } from "../../src/reconciliation/reconciliation-enrich-sql";
 import { PostgresReconciliationImportSource } from "../../src/reconciliation/postgres-reconciliation-import-source";
@@ -223,7 +224,8 @@ async function runApplyImport(sql: postgres.Sql, flags: Flags): Promise<void> {
 
   const ingest = new IngestPatientList({
     parser: NO_PARSER,
-    uow: new DrizzleIngestionUnitOfWork(getDb("admin"), batchId),
+    // La misma conexión: evzla_owner solo tiene cupo para una.
+    uow: new DrizzleIngestionUnitOfWork(drizzle(sql, { schema }), batchId),
     newId: randomUUID,
   });
   const summary = await new ApplyReconciliation({ source, ingest }).execute({

@@ -5,14 +5,13 @@ import {
   canModerate,
   InvalidTeamInputError,
   TeamAdminForbiddenError,
-  type Role,
 } from "@evzla/core";
 import {
   createHospitalUseCase,
-  resolveTeamMemberUseCase,
   updateHospitalUseCase,
 } from "@/lib/composition";
-import { getSessionEmail } from "@/lib/auth/session";
+import { userMessage } from "@/lib/actions/user-message";
+import { requireMember } from "@/lib/auth/require-member";
 
 export interface EstadoHospital {
   ok: boolean;
@@ -28,18 +27,8 @@ const str = (formData: FormData, name: string): string | null => {
 
 const bool = (formData: FormData, name: string): boolean => formData.get(name) === "true";
 
-// Re-verifica sesión + rol moderador server-side (defensa en profundidad).
-async function requireModerator(): Promise<
-  { ok: true; role: Role } | { ok: false; mensaje: string }
-> {
-  const email = await getSessionEmail();
-  if (!email) return { ok: false, mensaje: "Sesión no válida. Vuelve a iniciar sesión." };
-  const resolved = await resolveTeamMemberUseCase().execute(email);
-  if (resolved.kind !== "authorized" || !canModerate(resolved.member.role)) {
-    return { ok: false, mensaje: "Solo un moderador puede gestionar hospitales." };
-  }
-  return { ok: true, role: resolved.member.role };
-}
+const requireModerator = () =>
+  requireMember(canModerate, "Solo un moderador puede gestionar hospitales.");
 
 function mapError(error: unknown): EstadoHospital {
   if (error instanceof TeamAdminForbiddenError) {
@@ -48,7 +37,7 @@ function mapError(error: unknown): EstadoHospital {
   if (error instanceof InvalidTeamInputError) {
     return { ok: false, mensaje: "Revisa los datos: el nombre del hospital es obligatorio." };
   }
-  return { ok: false, mensaje: error instanceof Error ? error.message : "No se pudo completar." };
+  return { ok: false, mensaje: userMessage(error, "No se pudo completar.") };
 }
 
 export async function crearHospitalAction(
@@ -59,7 +48,7 @@ export async function crearHospitalAction(
   if (!auth.ok) return { ok: false, mensaje: auth.mensaje };
   try {
     const h = await createHospitalUseCase().execute({
-      actor: { role: auth.role },
+      actor: { role: auth.member.role },
       name: str(formData, "name") ?? "",
       city: str(formData, "city"),
       infoDeskPhone: str(formData, "infoDeskPhone"),
@@ -81,7 +70,7 @@ export async function actualizarHospitalAction(
   if (!id) return { ok: false, mensaje: "Falta el hospital." };
   try {
     await updateHospitalUseCase().execute({
-      actor: { role: auth.role },
+      actor: { role: auth.member.role },
       id,
       changes: {
         name: str(formData, "name") ?? "",
