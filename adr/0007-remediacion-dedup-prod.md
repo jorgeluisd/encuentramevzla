@@ -33,7 +33,7 @@ prod. Reusa `MergePatients` (0010):
 ## Consecuencias
 
 - La limpieza es incremental y auditable; los casos ambiguos pasan por humano en `/admin/review`.
-- El auto-merge por edad queda **descartado** (respeta el caso `persona h`: menores sin cédula
+- El auto-merge por edad queda **descartado** (respeta el caso «mismo nombre y edad»: menores sin cédula
   pueden compartir hospital y edad sin ser la misma persona).
 - Requiere un dump de prod y un entorno de ensayo (ya montado localmente, ver memoria de sesión).
 

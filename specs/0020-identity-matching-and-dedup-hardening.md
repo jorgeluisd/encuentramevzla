@@ -17,17 +17,15 @@ catálogo hospitales) · presentation (`/admin/cargar`, `/admin/review`, dictado
 
 ## 0. Datos reales (prod, consulta read-only 2026-06-30)
 
-Consulta por apellido `diaz` (122 pacientes) — duplicados confirmados en tres patrones:
+Muestra de 122 pacientes que comparten apellido. Duplicados confirmados en tres patrones:
 
-- **Identidad fuerte duplicada (misma cédula):** `persona a` cédula `99000666` ×2 mismo hospital ·
-  `persona b` (uno con `99000777`, otro sin) mismo hospital.
-- **Mismo nombre + MISMO hospital sin cédula, duplicado:** `persona c`, `persona d`,
-  `persona e`, `persona f` con 2 registros c/u en "CAMPO DE GOLF CARIBE". *La lógica actual
-  SÍ los fusionaría* → esta data entró **antes del dedup** o por una vía que lo salteó (seed/carga
+- **Identidad fuerte duplicada (misma cédula):** el mismo registro dos veces en un hospital, o uno con cédula y otro sin
+  ella.
+- **Mismo nombre + MISMO hospital sin cédula, duplicado:** cuatro nombres con 2 registros cada uno en un mismo centro.
+  *La lógica actual SÍ los fusionaría* → esta data entró **antes del dedup** o por una vía que lo salteó (seed/carga
   temprana). Confirma que hay que **limpiar** lo ya cargado, no solo arreglar el motor.
-- **Mismo nombre + DISTINTO hospital sin cédula:** `persona c` en 3 hospitales · `persona g`
-  (edad 54) en 2 hospitales → mezcla de **homónimos** y **traslados**, indistinguibles solo por
-  nombre.
+- **Mismo nombre + DISTINTO hospital sin cédula:** un nombre en 3 hospitales y otro en 2 → mezcla de **homónimos** y
+  **traslados**, indistinguibles solo por nombre.
 
 **Columnas del Excel real** (`draft/source/…`, hojas por-hospital): `N°`, `APELLIDOS Y NOMBRES`,
 `EDAD`, `CÉDULA / ID`, `TELÉFONO`, `DIRECCIÓN`, `OBSERVACIONES`. **No hay fecha de nacimiento ni
@@ -44,9 +42,9 @@ sexo.** Señales de identidad disponibles: **cédula** (fuerte) · **teléfono**
 Consecuencia directa sobre los ejemplos:
 - **4 "Juan Pérez" mismo hospital sin cédula/teléfono** → 4 registros, marcados `pending_review`
   (hoy: se colapsaban en 1). ✅ resuelto.
-- **`persona h`** (mismo hospital, misma edad, uno con cédula / otro sin) → **no auto-merge** por
+- **«mismo nombre y edad»** (mismo hospital, misma edad, uno con cédula / otro sin) → **no auto-merge** por
   edad; va a revisión (en Venezuela muchos menores no tienen cédula; la edad no prueba identidad).
-- **`persona c`** (mismo nombre, distinto hospital, sin cédula) → **se mantienen separados**
+- **Mismo nombre, distinto hospital, sin cédula** → **se mantienen separados**
   (homónimos), sin inundar la cola. Solo se fusionan si aparece cédula/teléfono común.
 
 ## 2. Motor de matching (dominio, TDD) — `patient-matching.ts`
@@ -172,13 +170,12 @@ Nada destructivo sin respaldo.**
    *cross-hospital solo nombre* · *variantes de hospital*.
 2. **Unificar hospitales primero** (catálogo/alias de §4): reasignar `admissions`, limpiar huérfanos.
 3. **Merge escalonado por confianza** (reusa `MergePatients` de 0010):
-   - **Auto (seguro):** SOLO misma cédula válida (ej. `persona a`).
+   - **Auto (seguro):** SOLO misma cédula válida.
    - **Auto (medio, opcional, auditado):** mismo hospital **+ mismo teléfono** + nombre alto. **No por
-     edad** (respeta `persona h`).
+     edad** (respeta «mismo nombre y edad»).
    - **A la cola (humano):** mismo nombre + mismo hospital sin señal fuerte (pares en "CAMPO DE GOLF
-     CARIBE", `persona h`).
-   - **Se mantienen separados:** mismo nombre, **distinto** hospital, sin cédula/teléfono (`diaz
-     adrian`…). Marca opcional de baja prioridad.
+     CARIBE", «mismo nombre y edad»).
+   - **Se mantienen separados:** mismo nombre, **distinto** hospital, sin cédula/teléfono. Marca opcional de baja prioridad.
 4. **Reversibilidad:** cada merge guarda `old_id → surviving_id` en `audit_log` (`patients_merged`);
    deshacible manualmente. La traza cruda queda en `raw_rows`.
 
