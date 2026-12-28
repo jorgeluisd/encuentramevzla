@@ -7,6 +7,7 @@ import { SearchPanel } from "@/components/search-panel";
 import { PublishServiceModal } from "@/components/servicios/publish-service-modal";
 import { ServicesDirectory } from "@/components/servicios/services-directory";
 import { ServicesDirectorySkeleton } from "@/components/servicios/services-directory-skeleton";
+import { ServicesUnavailable } from "@/components/servicios/services-unavailable";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardTitle } from "@/components/ui/card";
@@ -176,11 +177,7 @@ export function HomeTabs({ lastUpdateLabel }: { lastUpdateLabel: string }): Reac
           {services === null ? (
             <ServicesDirectorySkeleton />
           ) : servicesError ? (
-            <Card>
-              <CardBody className="py-10 text-center text-text-2">
-                No pudimos cargar los servicios. Intenta de nuevo más tarde.
-              </CardBody>
-            </Card>
+            <ServicesUnavailable />
           ) : (
             <ServicesDirectory services={services} />
           )}

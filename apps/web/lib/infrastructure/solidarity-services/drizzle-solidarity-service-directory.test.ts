@@ -1,7 +1,9 @@
+import { inspect } from "node:util";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PgDialect } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
 import type { RpcExecutor } from "../rpc-executor";
+import { DatabaseUnavailableError } from "../database-unavailable-error";
 import { DrizzleSolidarityServiceDirectory } from "./drizzle-solidarity-service-directory";
 
 const dialect = new PgDialect();
@@ -55,15 +57,16 @@ describe("DrizzleSolidarityServiceDirectory", () => {
     ]);
   });
 
-  it("returns empty list on DB error without logging the query text", async () => {
+  it("throws DatabaseUnavailableError (never an empty list) on DB error, without the query text", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const db = {
       execute: async () => {
         throw Object.assign(new Error("Failed query ... params: plomero"), { cause: { code: "57014" } });
       },
     } as unknown as RpcExecutor;
-    const rows = await new DrizzleSolidarityServiceDirectory(db).list({ q: "plomero" });
-    expect(rows).toEqual([]);
+    const error = await new DrizzleSolidarityServiceDirectory(db).list({ q: "plomero" }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(DatabaseUnavailableError);
+    expect(inspect(error, { depth: 9 })).not.toContain("plomero");
     expect(JSON.stringify(spy.mock.calls)).not.toContain("plomero");
   });
 });

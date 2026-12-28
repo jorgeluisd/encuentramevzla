@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { ListPublishedInput, PublicService, SolidarityServiceDirectory } from "@evzla/core";
 import type { RpcExecutor } from "../rpc-executor";
+import { DatabaseUnavailableError } from "../database-unavailable-error";
 import { safeErrorTag } from "../safe-error";
 
 interface RpcRow {
@@ -27,7 +28,7 @@ export class DrizzleSolidarityServiceDirectory implements SolidarityServiceDirec
       )) as unknown as RpcRow[];
     } catch (error) {
       console.error("[solidarity] RPC error:", safeErrorTag(error));
-      return [];
+      throw new DatabaseUnavailableError();
     }
     return rows.map((r) => ({
       id: r.result.id,

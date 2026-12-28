@@ -25,10 +25,28 @@ function groupByHospital(matches: readonly MediatedMatch[]): HospitalGroup[] {
   return [...groups.values()];
 }
 
+function RedCrossHelp(): React.ReactElement {
+  return (
+    <div className="rounded-[var(--radius-control)] bg-surface p-4 text-sm">
+      <p className="font-medium text-text">
+        ¿No encuentras a tu familiar? La Cruz Roja también te ayuda a buscar.
+      </p>
+      <p className="mt-1">
+        <a href="tel:+582125714380" className="font-semibold text-danger underline">
+          +58 212-571-4380
+        </a>
+      </p>
+      <p className="text-text-3">
+        Av. Andrés Bello, Edificio Cruz Roja Venezolana, Caracas.
+      </p>
+    </div>
+  );
+}
+
 /**
  * Resultados de la búsqueda mediada (concepto A2/A3). Renderiza cada variante del
- * contrato: término inválido, sin resultados, límite de frecuencia y coincidencias
- * agrupadas por hospital. No muestra diagnóstico, edad ni dirección.
+ * contrato: término inválido, sin resultados, límite de frecuencia, búsqueda no
+ * disponible y coincidencias agrupadas por hospital. No muestra diagnóstico, edad ni dirección.
  */
 export function SearchResults({
   result,
@@ -59,6 +77,21 @@ export function SearchResults({
     );
   }
 
+  if (result.kind === "unavailable") {
+    return (
+      <Card className="border-warning/30 bg-warning/5">
+        <CardBody className="space-y-3" role="status" aria-live="polite">
+          <h2 className="text-lg font-semibold text-text">No pudimos hacer la búsqueda</h2>
+          <p className="text-text-2">
+            Esto no significa que tu familiar no esté registrado: el sistema está ocupado y no
+            alcanzamos a consultar. Intenta de nuevo en un minuto.
+          </p>
+          <RedCrossHelp />
+        </CardBody>
+      </Card>
+    );
+  }
+
   if (result.kind === "no-results") {
     return (
       <Card>
@@ -72,19 +105,7 @@ export function SearchResults({
             ingresado. Vuelve a consultar más tarde.
           </p>
           <p className="font-semibold text-text">No pierdas la esperanza.</p>
-          <div className="rounded-[var(--radius-control)] bg-surface p-4 text-sm">
-            <p className="font-medium text-text">
-              ¿No encuentras a tu familiar? La Cruz Roja también te ayuda a buscar.
-            </p>
-            <p className="mt-1">
-              <a href="tel:+582125714380" className="font-semibold text-danger underline">
-                +58 212-571-4380
-              </a>
-            </p>
-            <p className="text-text-3">
-              Av. Andrés Bello, Edificio Cruz Roja Venezolana, Caracas.
-            </p>
-          </div>
+          <RedCrossHelp />
         </CardBody>
       </Card>
     );

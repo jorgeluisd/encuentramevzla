@@ -6,6 +6,8 @@ import {
   type TeamMember,
   type TeamMemberRepository,
 } from "@evzla/core";
+import { DatabaseUnavailableError } from "../database-unavailable-error";
+import { safeErrorTag } from "../safe-error";
 
 type Db = ReturnType<typeof getDb>;
 
@@ -18,17 +20,7 @@ export class DrizzleTeamMemberRepository implements TeamMemberRepository {
   constructor(private readonly db: Db) {}
 
   async findByEmail(email: string): Promise<TeamMember | null> {
-    const [row] = await this.db
-      .select({
-        id: teamMembers.id,
-        email: teamMembers.email,
-        role: teamMembers.role,
-        hospitalId: teamMembers.hospitalId,
-        active: teamMembers.active,
-      })
-      .from(teamMembers)
-      .where(eq(sql`lower(${teamMembers.email})`, email.toLowerCase()))
-      .limit(1);
+    const row = await this.selectByEmail(email);
 
     // Defensa: si el enum de la DB trajera algo inesperado, no autorizamos.
     if (!row || !isRole(row.role)) return null;
@@ -40,5 +32,25 @@ export class DrizzleTeamMemberRepository implements TeamMemberRepository {
       hospitalId: row.hospitalId,
       active: row.active,
     };
+  }
+
+  private async selectByEmail(email: string) {
+    try {
+      const [row] = await this.db
+        .select({
+          id: teamMembers.id,
+          email: teamMembers.email,
+          role: teamMembers.role,
+          hospitalId: teamMembers.hospitalId,
+          active: teamMembers.active,
+        })
+        .from(teamMembers)
+        .where(eq(sql`lower(${teamMembers.email})`, email.toLowerCase()))
+        .limit(1);
+      return row;
+    } catch (error) {
+      console.error("[team] query error:", safeErrorTag(error));
+      throw new DatabaseUnavailableError();
+    }
   }
 }
