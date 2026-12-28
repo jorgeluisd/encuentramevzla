@@ -28,8 +28,9 @@ if (!process.env.DATABASE_URL) {
   process.exit(1);
 }
 
-const sql = postgres(process.env.DATABASE_URL, { prepare: false, max: 1 });
+let sql;
 try {
+  sql = postgres(process.env.DATABASE_URL, { prepare: false, max: 1 });
   const rows = id
     ? await sql`SELECT id, name, active, test FROM public.hospitals WHERE id = ${id}`
     : await sql`SELECT id, name, active, test FROM public.hospitals WHERE name = ${name}`;
@@ -53,8 +54,9 @@ try {
     }
   }
 } catch (e) {
-  console.error("💥", e);
+  // Sin mensaje: con una URL mal escrita, el error de Node incluye la contraseña.
+  console.error("💥", [e?.name ?? "Error", e?.code].filter(Boolean).join(":"));
   process.exitCode = 1;
 } finally {
-  await sql.end();
+  await sql?.end();
 }
