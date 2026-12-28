@@ -24,6 +24,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { schema } from "../../src/client";
 import { DrizzleIngestionUnitOfWork } from "../../src/patient-registry/drizzle-repositories";
+import { describeCliError } from "../../src/reconciliation/cli-error";
 import { ENRICH_APPLY_SQL, ENRICH_PREVIEW_SQL } from "../../src/reconciliation/reconciliation-enrich-sql";
 import { PostgresReconciliationImportSource } from "../../src/reconciliation/postgres-reconciliation-import-source";
 import { PostgresReconciliationStore } from "../../src/reconciliation/postgres-reconciliation-store";
@@ -334,12 +335,12 @@ async function main(): Promise<void> {
         );
         process.exitCode = 1;
     }
-  } catch (error) {
-    console.error("\n💥", error instanceof Error ? error.message : error);
-    process.exitCode = 1;
   } finally {
     await sql.end();
   }
 }
 
-void main();
+main().catch((error: unknown) => {
+  console.error("\n💥", describeCliError(error));
+  process.exitCode = 1;
+});
