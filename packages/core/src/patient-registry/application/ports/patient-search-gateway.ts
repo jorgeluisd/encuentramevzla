@@ -10,6 +10,8 @@ export type MediatedSearchResult =
   | { kind: "invalid-term" }
   | { kind: "no-results" }
   | { kind: "rate-limited" }
+  // La búsqueda no se hizo: no dice nada sobre si la persona está o no en el registro.
+  | { kind: "unavailable" }
   | { kind: "matches"; matches: MediatedMatch[] };
 
 // Búsqueda MEDIADA: la implementa el RPC SECURITY DEFINER (infraestructura).

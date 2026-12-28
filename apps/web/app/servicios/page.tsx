@@ -3,6 +3,7 @@ import type { PublicService } from "@evzla/core";
 import { listPublishedServicesUseCase } from "@/lib/composition";
 import { PublishServiceModal } from "@/components/servicios/publish-service-modal";
 import { ServicesDirectory } from "@/components/servicios/services-directory";
+import { ServicesUnavailable } from "@/components/servicios/services-unavailable";
 
 export const dynamic = "force-dynamic";
 
@@ -13,11 +14,12 @@ export const metadata: Metadata = {
   alternates: { canonical: "/servicios" },
 };
 
-async function published(): Promise<PublicService[]> {
+// `null` = no se pudo consultar; no es lo mismo que un directorio vacío.
+async function published(): Promise<PublicService[] | null> {
   try {
     return await listPublishedServicesUseCase().execute();
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -37,7 +39,7 @@ export default async function ServiciosPage(): Promise<React.ReactElement> {
         </div>
       </section>
 
-      <ServicesDirectory services={services} />
+      {services === null ? <ServicesUnavailable /> : <ServicesDirectory services={services} />}
     </div>
   );
 }

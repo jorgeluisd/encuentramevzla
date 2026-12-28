@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import net from "node:net";
 import type postgres from "postgres";
-import { createLazySql, resolveConnection } from "./client";
+import { cachedTargets, createLazySql, openSocket, POOL, resolveConnection, type ConnectionTarget } from "./client";
 
 // Valor ficticio armado en runtime (no es una credencial).
 const FAKE_PW = ["fake", "value", "for", "tests"].join("-");
@@ -174,4 +175,174 @@ describe("createLazySql", () => {
     await expect(lazy.unsafe("select 1", [])).resolves.toEqual([{ ok: 1 }]);
     expect(attempt).toBe(2);
   });
+});
+
+const capacityError = () => Object.assign(new Error("too many connections for role"), { code: "53300" });
+
+// Cliente que rechaza por cupo las primeras `rejections` veces.
+function cappedSql(rejections: number, code = "53300") {
+  const state = { attempts: 0, ended: 0 };
+  const attempt = () => {
+    state.attempts += 1;
+    if (state.attempts <= rejections) throw Object.assign(capacityError(), { code });
+  };
+  const sql = {
+    options: { parsers: {}, serializers: {} },
+    unsafe() {
+      const run = async () => {
+        attempt();
+        return [{ ok: 1 }];
+      };
+      return {
+        then: (ok: (v: unknown) => unknown, ko: (e: unknown) => unknown) => run().then(ok, ko),
+        values: async () => {
+          attempt();
+          return [[1]];
+        },
+      };
+    },
+    async begin(fn: (tx: unknown) => Promise<unknown>) {
+      attempt();
+      return fn("tx");
+    },
+    async end() {
+      state.ended += 1;
+    },
+  } as unknown as postgres.Sql;
+  return { sql, state };
+}
+
+function recordingSleep() {
+  const waits: number[] = [];
+  return { waits, sleep: async (ms: number) => void waits.push(ms) };
+}
+
+describe("createLazySql: rechazo por cupo (53300)", () => {
+  it.each([
+    ["unsafe", (l: postgres.Sql) => l.unsafe("select 1", [])],
+    ["values", (l: postgres.Sql) => l.unsafe("select 1", []).values()],
+    ["begin", (l: postgres.Sql) => l.begin(async (tx) => tx)],
+  ])("%s reintenta dos veces y entra al tercer intento", async (_name, run) => {
+    const { sql, state } = cappedSql(2);
+    const { sleep, waits } = recordingSleep();
+    await expect(run(createLazySql(async () => sql, sleep))).resolves.toBeDefined();
+    expect(state.attempts).toBe(3);
+    expect(waits).toHaveLength(2);
+    expect(waits.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(600);
+  });
+
+  it("tras el segundo reintento devuelve el error original", async () => {
+    const { sql, state } = cappedSql(99);
+    const lazy = createLazySql(async () => sql, recordingSleep().sleep);
+    await expect(lazy.unsafe("select 1", [])).rejects.toMatchObject({ code: "53300" });
+    expect(state.attempts).toBe(3);
+  });
+
+  it.each(["CONNECT_TIMEOUT", "CONNECTION_CLOSED", "42501"])("no reintenta %s", async (code) => {
+    const { sql, state } = cappedSql(99, code);
+    const lazy = createLazySql(async () => sql, recordingSleep().sleep);
+    await expect(lazy.unsafe("select 1", [])).rejects.toMatchObject({ code });
+    expect(state.attempts).toBe(1);
+  });
+
+  it("no repite una transacción cuyo cuerpo ya empezó", async () => {
+    const { sql } = cappedSql(0);
+    let bodies = 0;
+    const lazy = createLazySql(async () => sql, recordingSleep().sleep);
+    await expect(
+      lazy.begin(async () => {
+        bodies += 1;
+        throw capacityError();
+      }),
+    ).rejects.toMatchObject({ code: "53300" });
+    expect(bodies).toBe(1);
+  });
+
+  it("si el pedido cerró durante la pausa, no abre otra conexión", async () => {
+    const { sql, state } = cappedSql(99);
+    const lazy: postgres.Sql = createLazySql(async () => sql, async () => lazy.end());
+    await expect(lazy.unsafe("select 1", [])).rejects.toMatchObject({ code: "53300" });
+    expect(state.attempts).toBe(1);
+  });
+});
+
+describe("createLazySql: cierre", () => {
+  it("cierra el cliente y la siguiente query crea otro", async () => {
+    const created: ReturnType<typeof cappedSql>[] = [];
+    const lazy = createLazySql(async () => {
+      const c = cappedSql(0);
+      created.push(c);
+      return c.sql;
+    });
+    await lazy.unsafe("select 1", []);
+    await lazy.end();
+    await lazy.end();
+    expect(created[0]?.state.ended).toBe(1);
+    await lazy.unsafe("select 1", []);
+    expect(created).toHaveLength(2);
+    expect(created[1]?.state.ended).toBe(0);
+  });
+
+  it("sin haber conectado no crea nada", async () => {
+    let created = 0;
+    const lazy = createLazySql(async () => {
+      created += 1;
+      return cappedSql(0).sql;
+    });
+    await lazy.end();
+    expect(created).toBe(0);
+  });
+
+  it("no falla si el cliente nunca llegó a crearse", async () => {
+    const lazy = createLazySql(async () => {
+      throw new Error("secrets down");
+    });
+    const query = lazy.unsafe("select 1", []).then(
+      () => "ok",
+      () => "error",
+    );
+    await expect(lazy.end()).resolves.toBeUndefined();
+    expect(await query).toBe("error");
+  });
+});
+
+describe("cachedTargets", () => {
+  const target: ConnectionTarget = { kind: "url", url: "postgres://localhost/db" };
+
+  it("resuelve las credenciales de cada rol una sola vez", async () => {
+    const calls: string[] = [];
+    const get = cachedTargets(async (role) => {
+      calls.push(role);
+      return target;
+    });
+    await get("public");
+    await get("public");
+    await get("admin");
+    expect(calls).toEqual(["public", "admin"]);
+  });
+
+  it("un fallo no queda guardado", async () => {
+    let attempt = 0;
+    const get = cachedTargets(async () => {
+      attempt += 1;
+      if (attempt === 1) throw new Error("secrets down");
+      return target;
+    });
+    await expect(get("public")).rejects.toThrow("secrets down");
+    await expect(get("public")).resolves.toEqual(target);
+  });
+});
+
+it("cada pool abre como máximo 1 conexión y espera 3 s para conectar", () => {
+  expect(POOL).toMatchObject({ max: 1, connect_timeout: 3 });
+});
+
+// Sin noDelay, cada conexión espera ~40 ms por Nagle + ACK diferido. Se devuelve el socket aún
+// conectando para que postgres.js registre sus eventos y su connect_timeout cubra también el TCP.
+it("abre el socket con noDelay y lo entrega sin esperar a que conecte", () => {
+  const socket = new net.Socket();
+  const connect = vi.spyOn(net, "connect").mockReturnValue(socket);
+  expect(openSocket({ host: ["db.internal"], port: [5432] })).toBe(socket);
+  expect(connect).toHaveBeenCalledWith({ host: "db.internal", port: 5432, noDelay: true });
+  connect.mockRestore();
 });
