@@ -66,6 +66,7 @@ describe("EvzlaStack", () => {
       Architectures: ["arm64"],
       MemorySize: 1024,
       Timeout: 60,
+      ReservedConcurrentExecutions: 20,
       VpcConfig: {
         SubnetIds: ["subnet-055b4e1a319f98fd1", "subnet-02cd7bc900352026e"],
         SecurityGroupIds: ["sg-0572bad681b9d656f"],
