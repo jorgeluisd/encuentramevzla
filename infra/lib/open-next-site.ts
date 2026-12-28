@@ -93,6 +93,8 @@ export class OpenNextSite extends Construct {
     this.serverFunction = nodeFunction("ServerFunction", output.server, {
       memorySize: 1024,
       timeout: Duration.seconds(60),
+      // La cuenta es compartida: un bot no puede agotar sus 1000 ejecuciones ni disparar el gasto.
+      reservedConcurrentExecutions: 20,
       vpc: props.vpc,
       vpcSubnets: props.vpcSubnets,
       securityGroups: [props.securityGroup],
