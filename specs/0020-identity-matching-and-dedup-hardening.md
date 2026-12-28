@@ -362,6 +362,9 @@ desbloquean T10 y T16. G no se ejecuta hasta que A–B estén en prod.
 
 ## 12. Runbook de remediación (scripts `packages/db/scripts/`)
 
+> **Retirados el 2026-12-28.** La remediación terminó y estos scripts se borraron; quedan en el historial de Git.
+> La lista se conserva como registro de lo que se hizo.
+
 Todos **dry-run por defecto**; `--apply` escribe. Reversibles por `audit_log`. Ensayar en dump
 antes de prod (ADR-0007). El motor (Fases A–F) ya está en `main`; estos scripts limpian lo cargado
 antes del motor.
