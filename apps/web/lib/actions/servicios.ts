@@ -11,7 +11,6 @@ import {
   TermsNotAcceptedError,
   TooManyActiveServicesError,
   type PublicService,
-  type Role,
 } from "@evzla/core";
 import {
   approveServiceUseCase,
@@ -22,12 +21,12 @@ import {
   rejectServiceUseCase,
   removeServiceByTokenUseCase,
   reportServiceUseCase,
-  resolveTeamMemberUseCase,
   serviceConfirmationMailer,
   submitSolidarityServiceUseCase,
   takeDownServiceUseCase,
 } from "@/lib/composition";
-import { getSessionEmail } from "@/lib/auth/session";
+import { userMessage } from "@/lib/actions/user-message";
+import { requireMember } from "@/lib/auth/require-member";
 import { verifyHumanChallengeUseCase } from "@/lib/composition";
 import { allowAction, hashIp } from "@/lib/infrastructure/rate-limit";
 import { appSecret } from "@/lib/infrastructure/app-secrets";
@@ -147,7 +146,7 @@ function mapTokenError(error: unknown): EstadoGestion {
   if (error instanceof InvalidServiceInputError) {
     return { ok: false, mensaje: "Revisa los datos ingresados." };
   }
-  return { ok: false, mensaje: "No se pudo completar la acción." };
+  return { ok: false, mensaje: userMessage(error, "No se pudo completar la acción.") };
 }
 
 export async function editServiceAction(
@@ -232,24 +231,14 @@ export interface EstadoModeracion {
   mensaje?: string;
 }
 
-// Re-verifica sesión + rol moderador server-side (defensa en profundidad).
-async function requireModerator(): Promise<
-  { ok: true; memberId: string; role: Role } | { ok: false; mensaje: string }
-> {
-  const email = await getSessionEmail();
-  if (!email) return { ok: false, mensaje: "Sesión no válida. Vuelve a iniciar sesión." };
-  const resolved = await resolveTeamMemberUseCase().execute(email);
-  if (resolved.kind !== "authorized" || !canModerate(resolved.member.role)) {
-    return { ok: false, mensaje: "No tienes permiso para moderar servicios." };
-  }
-  return { ok: true, memberId: resolved.member.id, role: resolved.member.role };
-}
+const requireModerator = () =>
+  requireMember(canModerate, "No tienes permiso para moderar servicios.");
 
 function mapModerationError(error: unknown): EstadoModeracion {
   if (error instanceof ServiceModerationForbiddenError) {
     return { ok: false, mensaje: "No tienes permiso para esta acción." };
   }
-  return { ok: false, mensaje: "No se pudo completar." };
+  return { ok: false, mensaje: userMessage(error, "No se pudo completar.") };
 }
 
 export async function approveServiceAction(
@@ -263,8 +252,8 @@ export async function approveServiceAction(
   try {
     await approveServiceUseCase().execute({
       serviceId,
-      actorRole: auth.role,
-      reviewerId: auth.memberId,
+      actorRole: auth.member.role,
+      reviewerId: auth.member.id,
     });
     revalidatePath("/admin/servicios");
     revalidatePath("/servicios");
@@ -285,8 +274,8 @@ export async function rejectServiceAction(
   try {
     await rejectServiceUseCase().execute({
       serviceId,
-      actorRole: auth.role,
-      reviewerId: auth.memberId,
+      actorRole: auth.member.role,
+      reviewerId: auth.member.id,
       reason: str(formData, "reason") || "No cumple los términos de publicación.",
     });
     revalidatePath("/admin/servicios");
@@ -306,7 +295,7 @@ export async function takeDownServiceAction(
   const serviceId = str(formData, "serviceId");
   if (!serviceId) return { ok: false, mensaje: "Falta la publicación." };
   try {
-    await takeDownServiceUseCase().execute({ serviceId, actorRole: auth.role });
+    await takeDownServiceUseCase().execute({ serviceId, actorRole: auth.member.role });
     revalidatePath("/admin/servicios");
     revalidatePath("/servicios");
     return { ok: true, mensaje: "Publicación dada de baja." };
@@ -325,7 +314,7 @@ export async function dismissReportAction(
   const serviceId = str(formData, "serviceId");
   if (!serviceId) return { ok: false, mensaje: "Falta la publicación." };
   try {
-    await dismissReportUseCase().execute({ serviceId, actorRole: auth.role });
+    await dismissReportUseCase().execute({ serviceId, actorRole: auth.member.role });
     revalidatePath("/admin/servicios");
     return { ok: true, mensaje: "Reporte descartado. La publicación se mantiene." };
   } catch (error) {
@@ -346,7 +335,7 @@ export async function resendManageLinkAction(
   try {
     const { email, editToken } = await regenerateManageLinkUseCase().execute({
       serviceId,
-      actorRole: auth.role,
+      actorRole: auth.member.role,
     });
     await (await serviceConfirmationMailer()).sendConfirmation({
       email,

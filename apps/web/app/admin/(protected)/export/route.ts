@@ -1,6 +1,7 @@
 import { canUpload, CrossHospitalExportError } from "@evzla/core";
 import { getCurrentMember } from "@/lib/auth/current-member";
 import { exportHospitalPatientsUseCase, auditLogWriter } from "@/lib/composition";
+import { DatabaseUnavailableError } from "@/lib/infrastructure/database-unavailable-error";
 import { SheetjsWorkbookWriter } from "@/lib/infrastructure/patient-registry/sheetjs-workbook-writer";
 
 // Descarga del Excel scoped (público + sensible) de un hospital. Defensa en profundidad:
@@ -10,6 +11,15 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 120; // En Lambda manda el timeout de la función (infra).
 
 export async function GET(request: Request): Promise<Response> {
+  try {
+    return await exportPatients(request);
+  } catch (error) {
+    if (!(error instanceof DatabaseUnavailableError)) throw error;
+    return new Response("El sistema está ocupado. Espera un minuto e intenta de nuevo.", { status: 503 });
+  }
+}
+
+async function exportPatients(request: Request): Promise<Response> {
   // 1. Autorización: sesión + membresía activa + rol que puede descargar.
   const current = await getCurrentMember();
   if (current.kind !== "authorized" || !canUpload(current.member.role)) {

@@ -81,6 +81,12 @@ export function HomeTabs({ lastUpdateLabel }: { lastUpdateLabel: string }): Reac
     };
   }, [tab, services]);
 
+  // Volver a `null` hace que el efecto pida los datos otra vez.
+  const retryServices = (): void => {
+    setServicesError(false);
+    setServices(null);
+  };
+
   const tabs: { key: Tab; label: string }[] = [
     { key: "buscar", label: "Buscar familiar" },
     { key: "servicios", label: "Servicios" },
@@ -177,7 +183,7 @@ export function HomeTabs({ lastUpdateLabel }: { lastUpdateLabel: string }): Reac
           {services === null ? (
             <ServicesDirectorySkeleton />
           ) : servicesError ? (
-            <ServicesUnavailable />
+            <ServicesUnavailable onRetry={retryServices} />
           ) : (
             <ServicesDirectory services={services} />
           )}

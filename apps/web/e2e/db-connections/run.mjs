@@ -266,6 +266,8 @@ async function main() {
   // El estado es 200 porque el esqueleto ya salió (loading.tsx); el navegador pinta app/error.tsx.
   check("la página que falla no dice «enlace no válido»", broken.body.includes("digest") && !broken.body.includes("Enlace no válido"), `estado ${broken.status}`);
   check("página con error: 0 conexiones", (await settledConnections()) === 0);
+  check("el log dice qué falló, sin la consulta ni sus parámetros",
+    fresh.log.includes("42501") && !fresh.log.includes("Failed query") && !fresh.log.includes("params:"));
   await root.unsafe(`GRANT EXECUTE ON FUNCTION public.search_patient(text, text) TO evzla_public;
     GRANT SELECT ON ALL TABLES IN SCHEMA public TO evzla_admin`);
 
