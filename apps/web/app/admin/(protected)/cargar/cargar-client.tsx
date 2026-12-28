@@ -34,6 +34,9 @@ interface Props {
   search: string;
 }
 
+const UNCONFIRMED =
+  "Se cortó la conexión y no sabemos si se guardó. Revisa la lista antes de intentar de nuevo.";
+
 const STATUS_LABELS: Record<PatientStatus, string> = {
   admitted: "Ingresado",
   transferred: "Trasladado",
@@ -228,6 +231,8 @@ export function CargarClient({
           deceased: b.deceased,
         },
       });
+    } catch {
+      setAviso({ tipo: "error", texto: "Se cortó la conexión. Intenta grabar de nuevo." });
     } finally {
       setDictando(false);
     }
@@ -284,6 +289,8 @@ export function CargarClient({
       }
       setPanel({ kind: "closed" });
       startTransition(() => router.refresh()); // refresca la lista en vivo (con skeleton)
+    } catch {
+      setAviso({ tipo: "error", texto: UNCONFIRMED });
     } finally {
       setGuardando(false);
     }
@@ -312,6 +319,8 @@ export function CargarClient({
           : "Excel procesado.",
       });
       router.refresh();
+    } catch {
+      setAviso({ tipo: "error", texto: UNCONFIRMED });
     } finally {
       setGuardando(false);
     }

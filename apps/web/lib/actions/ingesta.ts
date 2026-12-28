@@ -5,10 +5,10 @@ import { revalidatePath } from "next/cache";
 import { canUpload, type IngestionSummary, type TeamMember } from "@evzla/core";
 import {
   ingestPatientListUseCase,
-  resolveTeamMemberUseCase,
   uploadStore,
 } from "@/lib/composition";
-import { getSessionEmail } from "@/lib/auth/session";
+import { requireMember } from "@/lib/auth/require-member";
+import { userMessage } from "@/lib/actions/user-message";
 import { isOwnUploadKey, newUploadKey } from "@/lib/infrastructure/uploads/s3-upload-store";
 
 /**
@@ -29,15 +29,7 @@ export type SubidaExcel =
 
 const MAX_EXCEL_BYTES = 25 * 1024 * 1024;
 
-async function requireUploader(): Promise<{ ok: true; member: TeamMember } | { ok: false; mensaje: string }> {
-  const email = await getSessionEmail();
-  if (!email) return { ok: false, mensaje: "Sesión no válida. Vuelve a iniciar sesión." };
-  const resolved = await resolveTeamMemberUseCase().execute(email);
-  if (resolved.kind !== "authorized" || !canUpload(resolved.member.role)) {
-    return { ok: false, mensaje: "No tienes permiso para subir listas." };
-  }
-  return { ok: true, member: resolved.member };
-}
+const requireUploader = () => requireMember(canUpload, "No tienes permiso para subir listas.");
 
 // Paso 1 (AWS): URL prefirmada para que el navegador suba el .xlsx directo a S3.
 export async function prepararSubidaExcelAction(archivo: { name: string; size: number }): Promise<SubidaExcel> {
@@ -102,7 +94,10 @@ export async function subirExcelAction(
   } catch (error) {
     return {
       ok: false,
-      mensaje: error instanceof Error ? error.message : "Error procesando el archivo.",
+      mensaje: userMessage(
+        error,
+        "No se pudo procesar el archivo. Revisa que sea un .xlsx válido e intenta de nuevo.",
+      ),
     };
   } finally {
     // El Excel trae datos personales: no se deja en S3 más de lo necesario (el ciclo de vida es el respaldo).

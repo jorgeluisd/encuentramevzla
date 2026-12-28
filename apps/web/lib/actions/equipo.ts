@@ -13,11 +13,11 @@ import {
 import {
   hospitalDirectory,
   inviteTeamMemberUseCase,
-  resolveTeamMemberUseCase,
   setTeamMemberAccessUseCase,
   welcomeMailer,
 } from "@/lib/composition";
-import { getSessionEmail } from "@/lib/auth/session";
+import { userMessage } from "@/lib/actions/user-message";
+import { requireMember } from "@/lib/auth/require-member";
 import { safeErrorTag } from "@/lib/infrastructure/safe-error";
 
 export interface EstadoEquipo {
@@ -32,24 +32,8 @@ const str = (formData: FormData, name: string): string | null => {
   return t === "" ? null : t;
 };
 
-// Re-verifica sesión + permiso de gestión de equipo server-side (defensa en profundidad).
-async function requireManager(): Promise<
-  | { ok: true; memberId: string; hospitalId: string | null; role: Role }
-  | { ok: false; mensaje: string }
-> {
-  const email = await getSessionEmail();
-  if (!email) return { ok: false, mensaje: "Sesión no válida. Vuelve a iniciar sesión." };
-  const resolved = await resolveTeamMemberUseCase().execute(email);
-  if (resolved.kind !== "authorized" || !canManageHospitalTeam(resolved.member.role)) {
-    return { ok: false, mensaje: "No tienes permiso para gestionar el equipo." };
-  }
-  return {
-    ok: true,
-    memberId: resolved.member.id,
-    hospitalId: resolved.member.hospitalId,
-    role: resolved.member.role,
-  };
-}
+const requireManager = () =>
+  requireMember(canManageHospitalTeam, "No tienes permiso para gestionar el equipo.");
 
 function mapError(error: unknown): EstadoEquipo {
   if (error instanceof TeamAdminForbiddenError) {
@@ -64,7 +48,7 @@ function mapError(error: unknown): EstadoEquipo {
   if (error instanceof InvalidTeamInputError) {
     return { ok: false, mensaje: "Revisa los datos: correo válido y hospital cuando aplique." };
   }
-  return { ok: false, mensaje: error instanceof Error ? error.message : "No se pudo completar." };
+  return { ok: false, mensaje: userMessage(error, "No se pudo completar.") };
 }
 
 // Envía el correo de bienvenida best-effort: un fallo NO revierte el alta (el miembro
@@ -100,7 +84,7 @@ export async function invitarMiembroAction(
   const role: Role = roleRaw && isRole(roleRaw) ? roleRaw : "uploader";
   try {
     const m = await inviteTeamMemberUseCase().execute({
-      actor: { role: auth.role, hospitalId: auth.hospitalId },
+      actor: { role: auth.member.role, hospitalId: auth.member.hospitalId },
       email: str(formData, "email") ?? "",
       role,
       hospitalId: str(formData, "hospitalId"),
@@ -135,7 +119,7 @@ export async function setAccesoMiembroAction(
 
   try {
     await setTeamMemberAccessUseCase().execute({
-      actor: { role: auth.role, hospitalId: auth.hospitalId },
+      actor: { role: auth.member.role, hospitalId: auth.member.hospitalId },
       memberId,
       changes,
     });

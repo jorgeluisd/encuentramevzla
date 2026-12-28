@@ -576,6 +576,10 @@ Tampoco revierte solo la app: el deploy del SHA viejo despliega el `EvzlaStack` 
 scripts de `infra/scripts/ci/` de ese SHA, es decir, también revierte cambios de infraestructura y los
 guardas del CI hechos desde entonces. Antes de un rollback, revisar `git diff <sha-viejo>..main -- infra/ .github/`.
 
+**Con el límite de conexiones por rol aplicado** (`infra/sql/role-connection-limits.sql`), antes de volver a un SHA
+anterior a la spec 0034 hay que quitarlo: correr `paso=volver` y después desplegar. Ese código retiene conexiones en
+copias congeladas y, sin cupo, el buscador responde que no encontró a la persona aunque esté registrada.
+
 ### Migraciones → app
 
 - El CI **nunca** migra ni tiene acceso a la RDS.

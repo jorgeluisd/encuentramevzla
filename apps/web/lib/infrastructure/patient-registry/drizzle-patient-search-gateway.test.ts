@@ -93,7 +93,7 @@ describe("DrizzlePatientSearchGateway", () => {
     expect(result).toEqual({ kind: "invalid-term" });
   });
 
-  it("returns no-results on DB error and never logs the search term", async () => {
+  it("returns unavailable (never no-results) on DB error and never logs the search term", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const db = {
       execute: async () => {
@@ -103,7 +103,7 @@ describe("DrizzlePatientSearchGateway", () => {
       },
     } as unknown as RpcExecutor;
     const result = await new DrizzlePatientSearchGateway(db).search("juan perez");
-    expect(result).toEqual({ kind: "no-results" });
+    expect(result).toEqual({ kind: "unavailable" });
     expect(JSON.stringify(spy.mock.calls)).not.toContain("juan perez");
     expect(JSON.stringify(spy.mock.calls)).toContain("42501");
   });

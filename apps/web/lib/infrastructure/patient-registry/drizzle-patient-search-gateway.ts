@@ -29,7 +29,7 @@ export class DrizzlePatientSearchGateway implements PatientSearchGateway {
       )) as unknown as RpcRow[];
     } catch (error) {
       console.error("[search] RPC error:", safeErrorTag(error));
-      return { kind: "no-results" };
+      return { kind: "unavailable" };
     }
     const results = rows.map((r) => r.result);
     if (results.some((r) => r?.invalid_term)) return { kind: "invalid-term" };

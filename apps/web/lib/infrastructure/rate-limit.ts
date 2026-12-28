@@ -3,8 +3,8 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { and, count, eq, gt } from "drizzle-orm";
 import { actionRateLog } from "@evzla/db";
-import { getDb } from "@evzla/db/client";
 import { appSecret } from "./app-secrets";
+import { requestDb } from "./request-db";
 import { safeErrorTag } from "./safe-error";
 
 // Hash no reversible de la IP: nunca se guarda ni se mueve la IP en claro.
@@ -23,7 +23,7 @@ export async function allowAction(
   windowMs: number,
 ): Promise<boolean> {
   try {
-    const db = getDb("admin");
+    const db = requestDb("admin");
     const since = new Date(Date.now() - windowMs);
     const [row] = await db
       .select({ n: count() })

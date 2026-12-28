@@ -9,15 +9,14 @@ import {
   type IngestionSummary,
   type ParsedPatientRow,
   type PatientStatus,
-  type Role,
 } from "@evzla/core";
 import {
   editPatientUseCase,
   ingestPatientListUseCase,
-  resolveTeamMemberUseCase,
   transcribePatientDictationUseCase,
 } from "@/lib/composition";
-import { getSessionEmail } from "@/lib/auth/session";
+import { userMessage } from "@/lib/actions/user-message";
+import { requireMember } from "@/lib/auth/require-member";
 import { rowFingerprint } from "@/lib/infrastructure/patient-registry/excel-parsing";
 
 // Borrador editable que la UI muestra tras dictar (humano en el loop, nunca auto). D7.
@@ -38,25 +37,8 @@ export interface EstadoDictado {
   borrador?: PacienteBorrador;
 }
 
-// Re-verifica sesión + rol server-side (defensa en profundidad). Las acciones de voz/manual
-// no confían en el guard de la UI.
-async function requireUploader(): Promise<
-  | { ok: true; memberId: string; hospitalId: string | null; role: Role }
-  | { ok: false; mensaje: string }
-> {
-  const email = await getSessionEmail();
-  if (!email) return { ok: false, mensaje: "Sesión no válida. Vuelve a iniciar sesión." };
-  const resolved = await resolveTeamMemberUseCase().execute(email);
-  if (resolved.kind !== "authorized" || !canUpload(resolved.member.role)) {
-    return { ok: false, mensaje: "No tienes permiso para cargar pacientes." };
-  }
-  return {
-    ok: true,
-    memberId: resolved.member.id,
-    hospitalId: resolved.member.hospitalId,
-    role: resolved.member.role,
-  };
-}
+const requireUploader = () =>
+  requireMember(canUpload, "No tienes permiso para cargar pacientes.");
 
 const STATUSES: readonly PatientStatus[] = [
   "admitted",
@@ -102,7 +84,7 @@ export async function dictarPacienteAction(formData: FormData): Promise<EstadoDi
   } catch (error) {
     return {
       ok: false,
-      mensaje: error instanceof Error ? error.message : "No se pudo procesar el dictado.",
+      mensaje: userMessage(error, "No se pudo procesar el dictado."),
     };
   }
 }
@@ -130,7 +112,7 @@ export async function confirmarDictadoAction(
   if (!auth.ok) return { ok: false, mensaje: auth.mensaje };
 
   // Hospital objetivo: el miembro acotado SOLO el suyo; el global elige uno (server-side).
-  const hospitalId = auth.hospitalId ?? campo(formData, "hospitalId");
+  const hospitalId = auth.member.hospitalId ?? campo(formData, "hospitalId");
   if (!hospitalId) {
     return { ok: false, mensaje: "Falta el hospital del paciente." };
   }
@@ -174,7 +156,7 @@ export async function confirmarDictadoAction(
   try {
     const resumen = await ingestPatientListUseCase().ingestParsed(
       { sheet: "captura", rows: [fila] },
-      { uploadedBy: auth.memberId, forcedHospitalId: hospitalId },
+      { uploadedBy: auth.member.id, forcedHospitalId: hospitalId },
     );
     revalidatePath("/");
     revalidatePath("/admin/cargar");
@@ -182,7 +164,7 @@ export async function confirmarDictadoAction(
   } catch (error) {
     return {
       ok: false,
-      mensaje: error instanceof Error ? error.message : "No se pudo guardar el paciente.",
+      mensaje: userMessage(error, "No se pudo guardar el paciente."),
     };
   }
 }
@@ -217,8 +199,8 @@ export async function editarPacienteAction(
 
   try {
     await editPatientUseCase().execute({
-      actor: { role: auth.role, hospitalId: auth.hospitalId },
-      actorId: auth.memberId,
+      actor: { role: auth.member.role, hospitalId: auth.member.hospitalId },
+      actorId: auth.member.id,
       patientId,
       fields: {
         fullName: campo(formData, "fullName"),
@@ -247,7 +229,7 @@ export async function editarPacienteAction(
     }
     return {
       ok: false,
-      mensaje: error instanceof Error ? error.message : "No se pudo editar el paciente.",
+      mensaje: userMessage(error, "No se pudo editar el paciente."),
     };
   }
 }
