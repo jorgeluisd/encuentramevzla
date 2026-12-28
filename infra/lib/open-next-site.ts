@@ -31,6 +31,10 @@ export type OpenNextSiteProps = {
 };
 
 const CACHE_PREFIX = "_cache";
+// Rutas que solo piden los escáneres; se cortan en la CDN para que no ocupen el tope de la Lambda.
+// Los nombres de wp-* van cerrados: un token de /servicios/editar/ puede empezar por "wp-".
+const SCANNER_PATHS =
+  /\.php\d?(\/|$)|\/wp-(admin|content|includes|json|login)(\/|$)|\/\.(env|git|aws)|\/cgi-bin(\/|$)/i;
 const ASSETS_PREFIX = "_assets";
 
 export class OpenNextSite extends Construct {
@@ -175,7 +179,11 @@ export class OpenNextSite extends Construct {
     const forwardHost = new cloudfront.Function(this, "ForwardHostFunction", {
       runtime: cloudfront.FunctionRuntime.JS_2_0,
       code: cloudfront.FunctionCode.fromInline(
-        "function handler(event){var r=event.request;r.headers['x-forwarded-host']=r.headers.host;return r;}",
+        [
+          "function handler(event){var r=event.request;",
+          `if(${SCANNER_PATHS}.test(r.uri))return{statusCode:404,statusDescription:'Not Found'};`,
+          "r.headers['x-forwarded-host']=r.headers.host;return r;}",
+        ].join(""),
       ),
     });
 
