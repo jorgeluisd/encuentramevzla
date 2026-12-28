@@ -50,6 +50,10 @@ pnpm --filter @evzla/db reconcile reconcile --run-id <uuid>
 pnpm --filter @evzla/db reconcile report    --run-id <uuid>                # solo lectura → docs/reports/
 ```
 
+Si falla, el CLI muestra solo el código del error y, si los hay, la tabla, la columna y la restricción: el mensaje
+completo puede llevar datos de pacientes. El código de Postgres se busca en su
+[lista oficial](https://www.postgresql.org/docs/18/errcodes-appendix.html).
+
 ## Paso 2 — Revisar el reporte
 `docs/reports/reconciliation-<run_id>-<fecha>.md`. Empezá por **ONLY_IN_PRODUCTION** (sección crítica):
 son pacientes que un reemplazo ciego borraría. El reporte contiene nombres internos: **no se publica**.
