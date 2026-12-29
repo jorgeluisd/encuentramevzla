@@ -446,14 +446,17 @@ describe("function URL access (ADR-0012)", () => {
   });
 });
 
-describe("scanner paths at the edge (0042)", () => {
+describe("viewer request function (0042, 0043)", () => {
   type EdgeRequest = { uri: string; headers: Record<string, { value: string }> };
 
-  function viewerRequest(uri: string): EdgeRequest & { statusCode?: number } {
+  function viewerRequest(uri: string, headers: EdgeRequest["headers"] = {}): EdgeRequest & { statusCode?: number } {
     const functions = Object.values(resources).filter((r) => r.Type === "AWS::CloudFront::Function");
     expect(functions).toHaveLength(1);
     const code = functions[0]?.Properties.FunctionCode as string;
-    const event = { request: { uri, headers: { host: { value: "example.com" } } } };
+    const event = {
+      viewer: { ip: "192.0.2.7" },
+      request: { uri, headers: { host: { value: "example.com" }, ...headers } },
+    };
     return runInNewContext(`${code};handler(event)`, { event }) as EdgeRequest & { statusCode?: number };
   }
 
@@ -491,6 +494,12 @@ describe("scanner paths at the edge (0042)", () => {
     expect(result.statusCode).toBeUndefined();
     expect(result.uri).toBe(uri);
     expect(result.headers["x-forwarded-host"]).toEqual({ value: "example.com" });
+  });
+
+  it("writes the connection IP over any x-viewer-ip sent by the visitor (0043, S1)", () => {
+    expect(viewerRequest("/").headers["x-viewer-ip"]).toEqual({ value: "192.0.2.7" });
+    const spoofed = viewerRequest("/", { "x-viewer-ip": { value: "203.0.113.9" } });
+    expect(spoofed.headers["x-viewer-ip"]).toEqual({ value: "192.0.2.7" });
   });
 });
 
