@@ -175,14 +175,15 @@ export class OpenNextSite extends Construct {
       originPath: `/${ASSETS_PREFIX}`,
     });
 
-    // Next valida el origen de los Server Actions contra x-forwarded-host.
+    // Next valida el origen de los Server Actions contra x-forwarded-host; el límite por IP usa x-viewer-ip.
     const forwardHost = new cloudfront.Function(this, "ForwardHostFunction", {
       runtime: cloudfront.FunctionRuntime.JS_2_0,
       code: cloudfront.FunctionCode.fromInline(
         [
           "function handler(event){var r=event.request;",
           `if(${SCANNER_PATHS}.test(r.uri))return{statusCode:404,statusDescription:'Not Found'};`,
-          "r.headers['x-forwarded-host']=r.headers.host;return r;}",
+          "r.headers['x-forwarded-host']=r.headers.host;",
+          "r.headers['x-viewer-ip']={value:event.viewer.ip};return r;}",
         ].join(""),
       ),
     });

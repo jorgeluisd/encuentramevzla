@@ -28,6 +28,7 @@ import {
 import { userMessage } from "@/lib/actions/user-message";
 import { requireMember } from "@/lib/auth/require-member";
 import { verifyHumanChallengeUseCase } from "@/lib/composition";
+import { clientIp } from "@/lib/infrastructure/client-ip";
 import { allowAction, hashIp } from "@/lib/infrastructure/rate-limit";
 import { appSecret } from "@/lib/infrastructure/app-secrets";
 import { safeErrorTag } from "@/lib/infrastructure/safe-error";
@@ -86,8 +87,7 @@ export async function submitServiceAction(
   formData: FormData,
 ): Promise<SubmitServiceState> {
   const token = str(formData, "cf-turnstile-response");
-  const hdrs = await headers();
-  const ip = (hdrs.get("x-forwarded-for") ?? "").split(",")[0]?.trim() || "unknown";
+  const ip = clientIp(await headers());
 
   // Verificación humana anti-spam (mismo criterio que el buscador: dev sin secreto se omite).
   const turnstileConfigured = Boolean(await appSecret("TURNSTILE_SECRET_KEY"));
@@ -201,8 +201,7 @@ export async function reportServiceAction(
   if (!serviceId) return { status: "error" };
 
   const token = str(formData, "cf-turnstile-response");
-  const hdrs = await headers();
-  const ip = (hdrs.get("x-forwarded-for") ?? "").split(",")[0]?.trim() || "unknown";
+  const ip = clientIp(await headers());
   const turnstileConfigured = Boolean(await appSecret("TURNSTILE_SECRET_KEY"));
   const skipVerification = process.env.NODE_ENV !== "production" && !turnstileConfigured;
   if (!skipVerification) {
