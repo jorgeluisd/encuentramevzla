@@ -11,10 +11,9 @@ presentation (`/admin/review`, solo moderador). Privacidad: `privacy-and-securit
 
 ## 0. Datos reales (prod, 2026-06-26)
 
-- **Conflictos de cédula (3):** misma cédula válida, nombres distintos (typos del mismo apellido):
-  `99000222` ficticio ramona/ramiro · `9900088` ficticia uno/una · `9900099` ejemplo
-  tercera/tercero. El "otro" registro se halla **por la cédula**.
-- **Zona gris (4):** ejemplo marcelina · ejemplo dos · ejemplo tres · ejemplo cuatro. El
+- **Conflictos de cédula (3):** misma cédula válida, nombres distintos (typos del mismo apellido). El "otro"
+  registro se halla **por la cédula**.
+- **Zona gris (4):** nombres parecidos sin cédula en común. El
   candidato parecido **no se guardó** → se **recalcula** con `nameSimilarity`.
 
 ## 1. Modelo (sin tabla nueva)

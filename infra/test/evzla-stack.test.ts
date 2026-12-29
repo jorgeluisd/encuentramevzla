@@ -3,6 +3,7 @@ import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, rmSync, symlinkS
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
 import { App } from "aws-cdk-lib";
 import { Match, Template } from "aws-cdk-lib/assertions";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -66,6 +67,7 @@ describe("EvzlaStack", () => {
       Architectures: ["arm64"],
       MemorySize: 1024,
       Timeout: 60,
+      ReservedConcurrentExecutions: 20,
       VpcConfig: {
         SubnetIds: ["subnet-055b4e1a319f98fd1", "subnet-02cd7bc900352026e"],
         SecurityGroupIds: ["sg-0572bad681b9d656f"],
@@ -441,6 +443,54 @@ describe("function URL access (ADR-0012)", () => {
     for (const behavior of [config.DefaultCacheBehavior as Record<string, unknown>, image]) {
       expect(behavior?.OriginRequestPolicyId).toBe(ALL_VIEWER_EXCEPT_HOST_HEADER);
     }
+  });
+});
+
+describe("scanner paths at the edge (0042)", () => {
+  type EdgeRequest = { uri: string; headers: Record<string, { value: string }> };
+
+  function viewerRequest(uri: string): EdgeRequest & { statusCode?: number } {
+    const functions = Object.values(resources).filter((r) => r.Type === "AWS::CloudFront::Function");
+    expect(functions).toHaveLength(1);
+    const code = functions[0]?.Properties.FunctionCode as string;
+    const event = { request: { uri, headers: { host: { value: "example.com" } } } };
+    return runInNewContext(`${code};handler(event)`, { event }) as EdgeRequest & { statusCode?: number };
+  }
+
+  it.each([
+    "/index.php",
+    "/xmlrpc.PHP",
+    "/old/shell.php7",
+    "/index.php/extra",
+    "/wp-login.php",
+    "/wp-admin/",
+    "/blog/wp-includes/wlwmanifest.xml",
+    "//wp-json/users",
+    "/.env",
+    "/.env.production",
+    "/api/.env",
+    "/.git/config",
+    "/.aws/credentials",
+    "/cgi-bin/luci",
+  ])("answers 404 to %s without reaching the function (S1)", (uri) => {
+    expect(viewerRequest(uri).statusCode).toBe(404);
+  });
+
+  it.each([
+    "/",
+    "/buscar",
+    "/servicios/editar/wp-Ab3_x9",
+    "/servicios/terminos",
+    "/admin/login",
+    "/api/revalidate",
+    "/robots.txt",
+    "/.well-known/security.txt",
+    "/__smoke-no-existe",
+  ])("lets %s through with x-forwarded-host (S2)", (uri) => {
+    const result = viewerRequest(uri);
+    expect(result.statusCode).toBeUndefined();
+    expect(result.uri).toBe(uri);
+    expect(result.headers["x-forwarded-host"]).toEqual({ value: "example.com" });
   });
 });
 
