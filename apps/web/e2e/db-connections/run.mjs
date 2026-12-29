@@ -160,7 +160,7 @@ function lambdaEvent(method, rawPath, headers = {}, body) {
   return {
     version: "2.0", rawPath, rawQueryString: "", cookies: [],
     headers: {
-      host: HOST, "x-forwarded-host": HOST, origin: `https://${HOST}`, "x-forwarded-for": "192.0.2.1",
+      host: HOST, "x-forwarded-host": HOST, origin: `https://${HOST}`, "x-viewer-ip": "192.0.2.1",
       "x-origin-verify": ORIGIN_SECRET, ...headers,
     },
     requestContext: { http: { method, path: rawPath, sourceIp: "192.0.2.1" } },

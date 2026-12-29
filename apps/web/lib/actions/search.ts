@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { buildSearchTerm, type MediatedSearchResult } from "@evzla/core";
 import { searchPatientsUseCase, verifyHumanChallengeUseCase } from "@/lib/composition";
 import { appSecret } from "@/lib/infrastructure/app-secrets";
+import { clientIp } from "@/lib/infrastructure/client-ip";
 import { hashIp } from "@/lib/infrastructure/rate-limit";
 
 /**
@@ -29,8 +30,7 @@ export async function searchAction(
   });
   const token = String(formData.get("cf-turnstile-response") ?? "");
 
-  const hdrs = await headers();
-  const ip = (hdrs.get("x-forwarded-for") ?? "").split(",")[0]?.trim() || "unknown";
+  const ip = clientIp(await headers());
 
   // Verificación humana. En dev sin secreto configurado se omite (Cloudflare da
   // claves de prueba para local); en prod, sin secreto, falla cerrado.

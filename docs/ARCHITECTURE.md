@@ -108,7 +108,7 @@ sequenceDiagram
     T-->>U: token (un solo uso, ~minutos)
     U->>A: Envía formulario (datos + token) [POST]
 
-    Note over A: 1) Lee la IP (x-forwarded-for)<br/>2) Calcula client_hash = sha256(ip + sal)
+    Note over A: 1) Lee la IP (x-viewer-ip)<br/>2) Calcula client_hash = sha256(ip o red IPv6 /64 + sal)
     A->>T: ¿Es válido este token? (siteverify + clave secreta)
     T-->>A: sí / no
     alt token inválido
@@ -484,7 +484,7 @@ toca. El RPC `search_patient` **jamás** lee de este schema.
 | **Hash / SHA-256** ⭐ | Una "huella digital" irreversible de un dato. Del hash no se puede volver al original. Lo usamos para term y para la IP. |
 | **Sal (salt)** | Una cadena secreta que se mezcla con la IP antes de hashearla, para que el hash no se pueda adivinar por fuerza bruta. |
 | **NAT / IP compartida** | Varias personas tras el mismo WiFi salen a internet con **una sola IP pública**. Por eso el límite por IP se puso generoso (300): para no bloquear a familias que comparten red. |
-| **x-forwarded-for** | La cabecera HTTP donde CloudFront nos dice la IP real del visitante. |
+| **x-viewer-ip** | La cabecera HTTP donde nuestra función de CloudFront escribe la IP real del visitante. No se usa `x-forwarded-for`: su primer valor lo puede inventar quien hace el pedido. |
 
 ### Autenticación y dominio
 
