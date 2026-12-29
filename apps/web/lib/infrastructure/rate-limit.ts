@@ -4,13 +4,14 @@ import { createHash } from "node:crypto";
 import { and, count, eq, gt } from "drizzle-orm";
 import { actionRateLog } from "@evzla/db";
 import { appSecret } from "./app-secrets";
+import { clientNetwork } from "./client-ip";
 import { requestDb } from "./request-db";
 import { safeErrorTag } from "./safe-error";
 
 // Hash no reversible de la IP: nunca se guarda ni se mueve la IP en claro.
 export async function hashIp(ip: string): Promise<string> {
   const salt = await appSecret("RATE_LIMIT_IP_SALT");
-  return createHash("sha256").update(`${ip}${salt}`).digest("hex");
+  return createHash("sha256").update(`${clientNetwork(ip)}${salt}`).digest("hex");
 }
 
 // Límite de tasa por (clientHash, action) en una ventana. Devuelve true si se permite
